@@ -1,4 +1,5 @@
-<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Desert Strike</title>
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Dune Duel - Free 1v1 Shooter Online</title>
+<meta name="description" content="Play Dune Duel, a free 1v1 TDM style shooter in your browser. Create a room and challenge your friend. No download.">
 <style>
 html,body{margin:0;height:100%;overflow:hidden;background:#17202b;color:#fff;font:bold 16px system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
 canvas{display:block}.f{position:fixed}#hud{top:8px;left:0;right:0;text-align:center;text-shadow:0 1px 4px #000;pointer-events:none}
@@ -6,13 +7,15 @@ canvas{display:block}.f{position:fixed}#hud{top:8px;left:0;right:0;text-align:ce
 button,input{font:inherit;padding:14px;border:0;border-radius:8px;margin:4px}button{background:#f2a900;color:#111}
 #fire,#rel{right:20px;width:84px;height:84px;border-radius:50%}#fire{bottom:30px}#rel{bottom:128px;background:#fffc}
 h1{font:900 42px Impact,sans-serif;letter-spacing:3px;color:#ffc53d;text-shadow:0 4px 0 #8a3b12;margin:8px}button{box-shadow:0 4px 0 #0006}#hud{font-size:18px}#vig{inset:0;pointer-events:none;background:radial-gradient(transparent 55%,#0007)}
+#map{left:8px;top:40px;border:2px solid #fff8;border-radius:8px;background:#0007;pointer-events:none}#scope{right:116px;bottom:30px;width:72px;height:72px;border-radius:50%;background:#fffc}#feed{left:0;right:0;top:25%;text-align:center;font-size:24px;color:#ffc53d;text-shadow:0 2px 4px #000;pointer-events:none}
 #menu{inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:#17202bee;padding:16px}
 #hurt{inset:0;pointer-events:none;box-shadow:inset 0 0 90px red;opacity:0;transition:opacity .25s}
 </style>
 <div id="vig" class="f"></div><div id="hurt" class="f"></div><div id="hud" class="f"></div><div id="aim" class="f">+</div>
 <button id="fire" class="f">FIRE</button><button id="rel" class="f">RELOAD</button>
-<div id="menu" class="f"><h1>Desert Strike</h1><p id="msg">First to 10 kills wins.</p><button id="create">Create room</button>
-<div><input id="code" placeholder="Room code" maxlength="4" size="9"><button id="join">Join</button></div><button id="again" hidden>Rematch</button></div>
+<canvas id="map" class="f" width="120" height="90"></canvas><div id="feed" class="f"></div><button id="scope" class="f">SCOPE</button>
+<div id="menu" class="f"><h1>Dune Duel</h1><p id="msg">First to 10 kills wins.</p><button id="create">Create room</button>
+<div><input id="code" placeholder="Room code" maxlength="4" size="9"><button id="join">Join</button></div><label>Aim speed <input id="sens" type="range" min="0.4" max="2.2" step="0.1" value="1"></label><button id="again" hidden>Rematch</button></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script><script src="/socket.io/socket.io.js"></script><script src="map.js"></script>
 <script>
 const $=i=>document.getElementById(i),sock=io(),T=THREE;
@@ -83,7 +86,20 @@ sock.on('shot',s=>{const from=s.by===sock.id?view.getWorldPosition(new T.Vector3
   setTimeout(()=>{scene.remove(l);l.geometry.dispose();l.material.dispose()},70);
   bang(s.by===sock.id?.5:.2);spark(s.to,s.hit);if(s.by===sock.id){kick=1;pitch=Math.min(1.1,pitch+.006);flash.visible=true;glow.intensity=2.5;setTimeout(()=>{flash.visible=false;glow.intensity=0},45);if(s.hit)tone(1200,900,.07,.2,'square');if(s.hit){$('aim').style.color='red';setTimeout(()=>$('aim').style.color='',120)}}});
 sock.on('disconnect',()=>{playing=false;$('menu').style.display='flex';$('msg').textContent='Connection lost. Reload the page and create a new room.'});
-function look(dx,dy,k){yaw-=dx*k;pitch=Math.max(-1.1,Math.min(1.1,pitch-dy*k))}
+let scoped=false,seenAt=0,streak=0,old=null,feedT;
+function zoom(on){scoped=on;cam.fov=on?35:75;cam.updateProjectionMatrix()}
+$('scope').onclick=()=>zoom(!scoped);addEventListener('keydown',e=>{if(e.code==='KeyQ')zoom(!scoped)});
+function feed(t){$('feed').textContent=t;clearTimeout(feedT);feedT=setTimeout(()=>$('feed').textContent='',1800)}
+sock.on('info',i=>{const a=i.players.find(p=>p.id===sock.id),b=i.players.find(p=>p.id!==sock.id);if(!a||!b)return;
+  if(old){if(a.kills>old[0]){streak++;feed(streak>2?'UNSTOPPABLE x'+streak:streak===2?'DOUBLE KILL':'ENEMY DOWN');tone(600,1200,.25,.2,'square')}if(b.kills>old[1]){streak=0;feed('YOU WERE HIT DOWN');zoom(false)}}old=[a.kills,b.kills]});
+sock.on('shot',s=>{if(s.by!==sock.id)seenAt=performance.now()});
+const mg=$('map').getContext('2d');
+setInterval(()=>{mg.clearRect(0,0,120,90);const at=(x,z)=>[60+x*2.8,45+z*2.8];mg.fillStyle='#c9b58a';
+  for(const [x,z,w,d] of MAP.boxes){const [a,b]=at(x-w/2,z-d/2);mg.fillRect(a,b,w*2.8,d*2.8)}
+  const dot=(x,z,c)=>{mg.fillStyle=c;mg.beginPath();mg.arc(...at(x,z),3.5,0,7);mg.fill()};
+  dot(cam.position.x,cam.position.z,'#3cff6b');mg.strokeStyle='#3cff6b';mg.beginPath();mg.moveTo(...at(cam.position.x,cam.position.z));mg.lineTo(...at(cam.position.x-Math.sin(yaw)*3,cam.position.z-Math.cos(yaw)*3));mg.stroke();
+  if(performance.now()-seenAt<1500)dot(foe.position.x,foe.position.z,'#ff3b30')},100);
+function look(dx,dy,k){k*=$('sens').value*(scoped?.45:1);yaw-=dx*k;pitch=Math.max(-1.1,Math.min(1.1,pitch-dy*k))}
 function down(e){audio();const el=e.currentTarget,fire=el===$('fire'),touch=e.pointerType!=='mouse';
   pts.set(e.pointerId,{fire,move:!fire&&touch&&e.clientX<innerWidth*.45,x:e.clientX,y:e.clientY});el.setPointerCapture(e.pointerId);
   if(fire)firing=true;else if(!touch&&!document.pointerLockElement){try{cv.requestPointerLock()?.catch?.(()=>{})}catch{}}else if(!touch)firing=true}
