@@ -11,11 +11,17 @@ h1{font:900 42px Impact,sans-serif;letter-spacing:3px;color:#ffc53d;text-shadow:
 #mic{z-index:5}
 #menu{inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:#17202bee;padding:16px}
 #hurt{inset:0;pointer-events:none;box-shadow:inset 0 0 90px red;opacity:0;transition:opacity .25s}
+#hud{font-size:13px;top:6px}
+#map{width:96px;height:72px;left:8px;top:44px}
+#mic,#rel{left:112px;right:auto;bottom:auto;width:58px;height:30px;margin:0;padding:0;border-radius:8px;font-size:11px;box-shadow:none;background:#fffc;color:#111}
+#mic{top:44px}#rel{top:80px}
+#fire{width:70px;height:70px;padding:0;font-size:14px;right:16px;bottom:24px}
+#scope{width:52px;height:52px;padding:0;font-size:11px;right:96px;bottom:24px}
 </style>
 <div id="vig" class="f"></div><div id="hurt" class="f"></div><div id="hud" class="f"></div><div id="aim" class="f">+</div>
 <button id="fire" class="f">FIRE</button><button id="rel" class="f">RELOAD</button>
 <canvas id="map" class="f" width="120" height="90"></canvas><div id="feed" class="f"></div><button id="scope" class="f">SCOPE</button>
-<button id="mic" class="f" style="right:8px;top:40px">MIC OFF</button><audio id="voice" autoplay playsinline></audio>
+<button id="mic" class="f">MIC OFF</button><audio id="voice" autoplay playsinline></audio>
 <div id="menu" class="f"><h1>Dune Duel</h1><p id="msg">First to 10 kills wins.</p><select id="mapsel" style="font:inherit;padding:12px;border-radius:8px"><option value="0">Desert</option><option value="1">War City</option><option value="2">Snow Base</option><option value="3">Night City</option></select><button id="create">Create room</button>
 <div><input id="code" placeholder="Room code" maxlength="4" size="9"><button id="join">Join</button></div><label>Aim speed <input id="sens" type="range" min="0.4" max="2.2" step="0.1" value="1"></label><button id="again" hidden>Rematch</button></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script><script src="/socket.io/socket.io.js"></script><script src="map.js"></script>
