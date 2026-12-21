@@ -17,11 +17,18 @@ h1{font:900 42px Impact,sans-serif;letter-spacing:3px;color:#ffc53d;text-shadow:
 #mic{top:44px}#rel{top:80px}
 #fire{width:70px;height:70px;padding:0;font-size:14px;right:16px;bottom:24px}
 #scope{width:52px;height:52px;padding:0;font-size:11px;right:96px;bottom:24px}
+#jump,#crouch,#prone,#gear{width:54px;height:54px;border-radius:50%;padding:0;margin:0;font-size:11px;background:#fffc;color:#111}
+#jump{right:16px;bottom:104px}#crouch{right:96px;bottom:86px}#prone{right:164px;bottom:24px}
+#gear{right:8px;top:36px;width:36px;height:36px;font-size:18px;z-index:6}
+#edit{left:50%;top:8px;transform:translateX(-50%);z-index:9;background:#000d;padding:8px;border-radius:10px;text-align:center;width:250px;font-size:13px}
+#edit button{padding:8px 14px;box-shadow:none}.editing button.ctl{outline:2px dashed #ffc53d;z-index:8}.editing #menu{display:none!important}
 </style>
 <div id="vig" class="f"></div><div id="hurt" class="f"></div><div id="hud" class="f"></div><div id="aim" class="f">+</div>
 <button id="fire" class="f">FIRE</button><button id="rel" class="f">RELOAD</button>
 <canvas id="map" class="f" width="120" height="90"></canvas><div id="feed" class="f"></div><button id="scope" class="f">SCOPE</button>
 <button id="mic" class="f">MIC OFF</button><audio id="voice" autoplay playsinline></audio>
+<button id="jump" class="f">JUMP</button><button id="crouch" class="f">SIT</button><button id="prone" class="f">LIE</button><button id="gear" class="f">⚙</button>
+<div id="edit" class="f" hidden>Drag buttons. Tap one, then change size.<br><input id="size" type="range" min="28" max="130"><br><button id="reset">Reset</button><button id="done">Done</button></div>
 <div id="menu" class="f"><h1>Dune Duel</h1><p id="msg">First to 10 kills wins.</p><select id="mapsel" style="font:inherit;padding:12px;border-radius:8px"><option value="0">Desert</option><option value="1">War City</option><option value="2">Snow Base</option><option value="3">Night City</option></select><button id="create">Create room</button>
 <div><input id="code" placeholder="Room code" maxlength="4" size="9"><button id="join">Join</button></div><label>Aim speed <input id="sens" type="range" min="0.4" max="2.2" step="0.1" value="1"></label><button id="again" hidden>Rematch</button></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script><script src="/socket.io/socket.io.js"></script><script src="map.js"></script>
@@ -68,6 +75,28 @@ const cloud=new T.MeshBasicMaterial({color:0xfff0dc,transparent:true,opacity:.75
 for(let i=0;i<12;i++){const g=new T.Group(),a=i/12*6.283;for(let j=0;j<4;j++){const m=new T.Mesh(new T.SphereGeometry(2+Math.random()*1.5,8,6),cloud);m.position.x=j*2.4;m.scale.y=.45;g.add(m)}g.position.set(Math.cos(a)*55,18+Math.random()*8,Math.sin(a)*55);scene.add(g)}
 const orb=new T.Mesh(new T.SphereGeometry(3.5,20,16),new T.MeshBasicMaterial({color:0xfff3b0,fog:false}));orb.position.set(30,32,-55);scene.add(orb);
 const dark=std(0x24261f);box(.5,.22,.5,std(0x4a5d3a),0,1.96,0,foe);for(const s of[-1,1]){box(.24,.16,.34,dark,s*.18,.08,-.04,foe);box(.16,.2,.1,dark,s*.16,1.02,-.3,foe);box(.07,.06,.02,dark,s*.09,1.74,-.2,foe)}box(.5,.55,.2,std(0x4a5d3a),0,1.15,.29,foe);
+let st=0,jy=0,vy=0,eye=1.6,slide=[0,-1],slideEnd=0,lastSit=0,editing=false,picked=null,drag=null,layout={};
+foe.rotation.order='YXZ';
+function stance(v){st=v;$('crouch').style.background=v===1?'#ffc53d':'';$('prone').style.background=v===2?'#ffc53d':''}
+function jump(){if(st)return stance(0);if(!jy)vy=5.2}
+function sit(){const now=performance.now();if(now-lastSit<350){const mx=!!keys.KeyD-!!keys.KeyA+stick.x,mz=!!keys.KeyS-!!keys.KeyW+stick.y,l=Math.hypot(mx,mz);
+    slide=l>.2?[mx/l,mz/l]:[0,-1];slideEnd=now+550;stance(1);tone(220,60,.5,.12,'sawtooth')}else stance(st===1?0:1);lastSit=now}
+$('jump').onpointerdown=()=>{audio();jump()};$('crouch').onpointerdown=sit;$('prone').onpointerdown=()=>stance(st===2?0:2);
+addEventListener('keydown',e=>{if(e.repeat)return;if(e.code==='Space')jump();if(e.code==='KeyC')sit();if(e.code==='KeyZ')stance(st===2?0:2)});
+const IDS=['fire','scope','rel','mic','jump','crouch','prone'];IDS.forEach(i=>$(i).classList.add('ctl'));
+function place(){for(const i of IDS){const e=$(i),l=layout[i];e.style.cssText+=';';if(!l){for(const k of['left','top','right','bottom','width','height'])e.style[k]='';continue}
+  Object.assign(e.style,{left:Math.min(innerWidth-l.s,l.x*innerWidth)+'px',top:Math.min(innerHeight-l.s,l.y*innerHeight)+'px',right:'auto',bottom:'auto',width:l.s+'px',height:l.s+'px'})}}
+function save(){try{localStorage.setItem('dd',JSON.stringify({layout,sens:$('sens').value}))}catch{}}
+try{const v=JSON.parse(localStorage.getItem('dd'));if(v){layout=v.layout||{};$('sens').value=v.sens||1}}catch{}
+place();addEventListener('resize',place);$('sens').onchange=save;
+function edit(on){editing=on;firing=false;$('edit').hidden=!on;document.body.classList.toggle('editing',on);if(on)document.exitPointerLock?.();else save()}
+$('gear').onclick=()=>edit(!editing);$('done').onclick=()=>edit(false);$('reset').onclick=()=>{layout={};place()};
+function keep(e){const r=e.getBoundingClientRect();return layout[e.id]={x:r.left/innerWidth,y:r.top/innerHeight,s:Math.round(r.width)}}
+addEventListener('pointerdown',ev=>{const e=ev.target.closest?.('.ctl');if(!editing||!e)return;ev.stopPropagation();ev.preventDefault();picked=e;const l=keep(e),r=e.getBoundingClientRect();$('size').value=l.s;drag={dx:ev.clientX-r.left,dy:ev.clientY-r.top}},true);
+addEventListener('pointermove',ev=>{if(!editing||!drag)return;const l=layout[picked.id];l.x=Math.max(0,ev.clientX-drag.dx)/innerWidth;l.y=Math.max(0,ev.clientY-drag.dy)/innerHeight;place()},true);
+addEventListener('pointerup',()=>drag=null,true);
+addEventListener('click',ev=>{if(editing&&ev.target.closest?.('.ctl')){ev.stopPropagation();ev.preventDefault()}},true);
+$('size').oninput=()=>{if(picked){(layout[picked.id]||keep(picked)).s=+$('size').value;place()}};
 let kick=0,bob=0,M=MAP.get(0),built=-1,world=null,fires=[],puffs=[];
 mats.ruin=new T.MeshStandardMaterial({map:tex('#6e675f',g=>{g.strokeStyle='#0008';g.lineWidth=3;for(let i=0;i<7;i++){g.beginPath();g.moveTo(Math.random()*128,0);g.lineTo(Math.random()*128,128);g.stroke()}g.fillStyle='#111a';for(let i=0;i<3;i++)g.fillRect(Math.random()*90,Math.random()*90,22,30)},2,2),roughness:1});
 const THEMES=[['#3d6fb0','#f3c58f',0xd8b595,0xffffff,1.4,.75],['#2a1a1a','#c2552a',0x6b4335,0x6a625a,.8,.55],['#8fb8d8','#eef4f8',0xd5e2ec,0xf4f8fb,1,.9],['#05071a','#2a1f4d',0x17142e,0x45455a,.25,.4]];
@@ -107,7 +136,7 @@ function joined(r){if(r.error)return $('msg').textContent=r.error;const link=loc
 $('create').onclick=()=>sock.emit('create',$('mapsel').value,joined);$('join').onclick=()=>sock.emit('join',$('code').value,joined);
 const q=new URLSearchParams(location.search).get('room');if(q){$('code').value=q;$('msg').textContent='Tap Join to play.'}
 $('again').onclick=()=>sock.emit('rematch');
-sock.on('spawn',s=>{build(s.map);cam.position.set(s.x,1.6,s.z);yaw=s.yaw;pitch=0;n=s.n;alive=true;foe.rotation.z=0});
+sock.on('spawn',s=>{st=0;jy=vy=0;eye=1.6;slideEnd=0;build(s.map);cam.position.set(s.x,1.6,s.z);yaw=s.yaw;pitch=0;n=s.n;alive=true;foe.rotation.z=0});
 sock.on('fix',p=>{cam.position.x=p.x;cam.position.z=p.z});
 sock.on('foe',p=>target=p);
 sock.on('info',i=>{const you=i.players.find(p=>p.id===sock.id),o=i.players.find(p=>p.id!==sock.id);if(!you)return;
@@ -116,7 +145,7 @@ sock.on('info',i=>{const you=i.players.find(p=>p.id===sock.id),o=i.players.find(
   $('menu').style.display=i.ready?'none':'flex';$('again').hidden=true;
   $('hud').textContent=`You ${you.kills} : ${o?o.kills:0} Friend | HP ${you.hp} | Ammo ${you.reloading?'reloading':you.ammo}${you.hp?'':' | Respawning...'}`});
 sock.on('over',w=>{playing=firing=false;$('menu').style.display='flex';$('msg').textContent=w===sock.id?'You won the match.':'Your friend won the match.';$('again').hidden=false});
-sock.on('shot',s=>{const from=s.by===sock.id?view.getWorldPosition(new T.Vector3()):new T.Vector3(foe.position.x,1.2,foe.position.z);
+sock.on('shot',s=>{const from=s.by===sock.id?view.getWorldPosition(new T.Vector3()):new T.Vector3(...s.from);
   const l=new T.Line(new T.BufferGeometry().setFromPoints([from,new T.Vector3(...s.to)]),new T.LineBasicMaterial({color:0xffe08a}));scene.add(l);
   setTimeout(()=>{scene.remove(l);l.geometry.dispose();l.material.dispose()},70);
   bang(s.by===sock.id?.5:.2);spark(s.to,s.hit);if(s.by===sock.id){kick=1;pitch=Math.min(1.1,pitch+.006);flash.visible=true;glow.intensity=2.5;setTimeout(()=>{flash.visible=false;glow.intensity=0},45);if(s.hit)tone(1200,900,.07,.2,'square');if(s.hit){$('aim').style.color='red';setTimeout(()=>$('aim').style.color='',120)}}});
@@ -157,13 +186,14 @@ $('create').addEventListener('click',audio);$('join').addEventListener('click',a
 $('rel').onclick=()=>{audio();tone(500,200,.15,.15,'square');sock.emit('reload')};
 addEventListener('keydown',e=>{keys[e.code]=true;audio();if(e.code==='KeyR')sock.emit('reload');if(e.code==='Space')e.preventDefault()});addEventListener('keyup',e=>keys[e.code]=false);
 ren.setAnimationLoop(t=>{const dt=Math.min(.05,(t-last)/1000);last=t;
-  if(playing&&alive){let mx=!!keys.KeyD-!!keys.KeyA+stick.x,mz=!!keys.KeyS-!!keys.KeyW+stick.y;const v=5.5*dt/Math.max(1,Math.hypot(mx,mz)),s=Math.sin(yaw),c=Math.cos(yaw),p=cam.position;
+  if(playing&&alive){let mx=!!keys.KeyD-!!keys.KeyA+stick.x,mz=!!keys.KeyS-!!keys.KeyW+stick.y;if(t<slideEnd){mx=slide[0];mz=slide[1]}
+    const v=(t<slideEnd?10:[5.5,2.8,1.2][st])*dt/Math.max(1,Math.hypot(mx,mz)),s=Math.sin(yaw),c=Math.cos(yaw),p=cam.position;
     const x=p.x+(mx*c+mz*s)*v,z=p.z+(mz*c-mx*s)*v;if(!M.blocked(x,p.z))p.x=x;if(!M.blocked(p.x,z))p.z=z;
-    if(t-sent>50){sent=t;sock.emit('pos',{x:p.x,z:p.z,yaw,n})}
-    if((firing||keys.Space)&&t-shot>130){shot=t;sock.emit('shoot',{yaw,pitch});if(me&&!me.ammo)sock.emit('reload')}}
-  cam.rotation.set(pitch,yaw,0);kick*=Math.pow(.001,dt*3);const walking=playing&&(stick.x||stick.y||keys.KeyW||keys.KeyA||keys.KeyS||keys.KeyD);bob+=dt*(walking?11:2);const amp=walking?.014:.003;
+    if(t-sent>50){sent=t;sock.emit('pos',{x:p.x,z:p.z,yaw,n,st,y:jy})}
+    if((firing||keys.KeyF)&&t-shot>130){shot=t;sock.emit('shoot',{yaw,pitch});if(me&&!me.ammo)sock.emit('reload')}}
+  vy-=14*dt;jy=Math.max(0,jy+vy*dt);if(!jy)vy=0;eye+=([1.6,1.1,.5][st]-eye)*Math.min(1,dt*12);cam.position.y=eye+jy;cam.rotation.set(pitch,yaw,0);kick*=Math.pow(.001,dt*3);const walking=playing&&(stick.x||stick.y||keys.KeyW||keys.KeyA||keys.KeyS||keys.KeyD);bob+=dt*(walking?11:2);const amp=walking?.014:.003;
   view.position.set(.22+Math.cos(bob/2)*amp,-.22+Math.sin(bob)*amp+kick*.015,-.5+kick*.09);view.rotation.x=kick*.12;view.rotation.z=(Math.random()-.5)*kick*.05;
-  foe.position.x+=(target.x-foe.position.x)*.3;foe.position.z+=(target.z-foe.position.z)*.3;foe.rotation.y=target.yaw;
+  foe.position.x+=(target.x-foe.position.x)*.3;foe.position.z+=(target.z-foe.position.z)*.3;foe.rotation.y=target.yaw;const fs=target.st||0;foe.scale.y=fs===1?.68:1;foe.rotation.x=fs===2?-1.45:0;foe.position.y=(target.y||0)+(fs===2?.3:0);
   for(const f of fires){if(f.isLight)f.intensity=1.3+Math.random()*.8;else f.scale.set(1,.6+Math.random()*.9,1)}
   for(const s of puffs){const u=s.userData;u.t=(u.t+dt*.25)%1;s.position.set(u.x+u.t*1.2,u.y+.6+u.t*5,u.z);s.scale.setScalar(.5+u.t*2);s.material.opacity=.45*(1-u.t)}
   ren.render(scene,cam)});
