@@ -17,8 +17,10 @@ const L=[
 // distance along ray to a box, or Infinity
 function ray(o,d,min,max){let a=0,b=Infinity;for(let i=0;i<3;i++){let t1=(min[i]-o[i])/(d[i]||1e-9),t2=(max[i]-o[i])/(d[i]||1e-9);
  if(t1>t2)[t1,t2]=[t2,t1];a=Math.max(a,t1);b=Math.min(b,t2)}return a<=b?a:Infinity}
-const maps=L.map(boxes=>({boxes,
+const big=L.map(l=>l.map(([x,z,w,d,...r])=>[x*1.3,z*1.3,w>20?w*1.3:w,d>20?d*1.3:d,...r]));
+const maps=big.map(boxes=>({boxes,
  wall:(o,d)=>Math.min(100,...boxes.map(([x,z,w,p,h])=>ray(o,d,[x-w/2,0,z-p/2],[x+w/2,h,z+p/2]))),
  blocked:(x,z)=>boxes.some(([bx,bz,w,d])=>Math.abs(x-bx)<w/2+.4&&Math.abs(z-bz)<d/2+.4)}));
-g.MAP={ray,get:i=>maps[i]||maps[0],spawns:[[[-18,0],[-17,-5],[-17,5]],[[18,0],[17,5],[17,-5]]]};
+const guns={rifle:{dmg:20,head:45,cd:120,mag:30,load:1500},smg:{dmg:13,head:26,cd:75,mag:35,load:1200},sniper:{dmg:100,head:100,cd:1100,mag:5,load:2200},shotgun:{dmg:65,head:100,cd:700,mag:6,load:2000}};
+g.MAP={ray,guns,get:i=>maps[i]||maps[0],spawns:[[[-23,0],[-22,-6.5],[-22,6.5]],[[23,0],[22,6.5],[22,-6.5]],[[0,16],[0,-16],[9,16]]]};
 })(typeof window==='undefined'?module.exports:window);
