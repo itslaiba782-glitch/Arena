@@ -38,6 +38,7 @@ h1{font:900 42px Impact,sans-serif;letter-spacing:3px;color:#ffc53d;text-shadow:
 #hit{left:50%;top:50%;transform:translate(-50%,-50%) rotate(45deg);font-size:34px;color:#fff;pointer-events:none;opacity:0}#dmg{left:56%;top:42%;font-size:20px;color:#ffd23f;text-shadow:0 2px 3px #000;pointer-events:none;opacity:0}
 #banner{font:900 52px Impact,sans-serif;letter-spacing:6px;color:#ffc53d;text-shadow:0 5px 0 #7a3410;animation:pop .6s cubic-bezier(.2,1.8,.4,1)}#banner.lose{color:#ef4444;text-shadow:0 5px 0 #450a0a}@keyframes pop{from{transform:scale(3);opacity:0}}
 .conf{position:fixed;top:-12px;width:8px;height:14px;z-index:15;pointer-events:none;animation:fall 2.6s linear forwards}@keyframes fall{to{transform:translateY(110vh) rotate(720deg)}}
+#chat{right:8px;top:70px;width:44px;height:24px;padding:0;margin:0;font-size:10px;background:#fffc;color:#111;z-index:4}#says{right:8px;top:98px;z-index:6;display:flex;flex-direction:column;gap:3px}#says[hidden]{display:none}#says button{margin:0;padding:7px 10px;font-size:11px;box-shadow:none}
 </style>
 <div id="vig" class="f"></div><div id="hurt" class="f"></div><div id="hud" class="f"></div><div id="aim" class="f">+</div>
 <button id="fire" class="f">FIRE</button><button id="rel" class="f">RELOAD</button>
@@ -46,13 +47,13 @@ h1{font:900 42px Impact,sans-serif;letter-spacing:3px;color:#ffc53d;text-shadow:
 <button id="jump" class="f">JUMP</button><button id="crouch" class="f">SIT</button><button id="prone" class="f">LIE</button><button id="gear" class="f">⚙</button>
 <div id="edit" class="f" hidden>Drag buttons. Tap one, then change size.<br><input id="size" type="range" min="28" max="130"><br><button id="reset">Reset</button><button id="done">Done</button></div>
 <div id="menu" class="f"><div class="card"><h1>DUNE DUEL</h1><div id="banner" hidden></div><p id="msg">Tactical arena shooter</p>
-<div id="setup"><div class="row"><label>MAP<select id="mapsel"><option value="0">Desert</option><option value="1">War City</option><option value="2">Snow Base</option><option value="3">Night City</option></select></label>
+<div id="setup"><div class="row"><input id="name" maxlength="12" placeholder="YOUR NAME" size="12"><select id="skin"></select></div><p id="prof"></p><div class="row"><label>MAP<select id="mapsel"><option value="0">Desert</option><option value="1">War City</option><option value="2">Snow Base</option><option value="3">Night City</option></select></label>
 <label>MODE<select id="mode"><option value="2">1v1</option><option value="3">1v1v1</option></select></label><label>KILLS<select id="goal"><option>5</option><option>10</option></select></label><label>BOT<select id="level"><option value="0">Easy</option><option value="1" selected>Medium</option><option value="2">Hard</option></select></label></div>
-<div class="row"><button id="botbtn">PLAY VS BOT</button><button id="create">CREATE ROOM</button></div>
+<div class="row"><button id="quick">RANDOM MATCH</button><button id="botbtn">PLAY VS BOT</button><button id="create">CREATE ROOM</button></div>
 <div class="row"><input id="code" placeholder="ROOM CODE" maxlength="4" size="10"><button id="join">JOIN</button></div>
 <label>GRAPHICS<select id="gfx"><option value="0">Smooth</option><option value="1" selected>Balanced</option><option value="2">HD</option></select></label><label>Aim speed <input id="sens" type="range" min="0.4" max="2.2" step="0.1" value="1"></label></div>
-<div class="row" id="end" hidden><button id="again">PLAY AGAIN</button><button id="newroom">NEW ROOM</button><button id="home">MAIN MENU</button></div></div></div>
-<div id="load" class="f">DUNE DUEL<i></i></div><div id="stat" class="f"><span id="hpt"></span><span id="ammo"></span><div id="hpbar"><b></b></div></div><div id="hit" class="f">+</div><div id="dmg" class="f"></div><div id="fps" class="f"></div><div id="guns" class="f"><button data-g="rifle">AR</button><button data-g="smg">SMG</button><button data-g="sniper">SNIPER</button><button data-g="shotgun">SHOTGUN</button></div>
+<button id="cancel" hidden>CANCEL</button><div class="row" id="end" hidden><button id="again">PLAY AGAIN</button><button id="newroom">NEW ROOM</button><button id="home">MAIN MENU</button></div></div></div>
+<div id="load" class="f">DUNE DUEL<i></i></div><div id="stat" class="f"><span id="hpt"></span><span id="ammo"></span><div id="hpbar"><b></b></div></div><div id="hit" class="f">+</div><div id="dmg" class="f"></div><div id="fps" class="f"></div><button id="chat" class="f">CHAT</button><div id="says" class="f" hidden></div><div id="guns" class="f"><button data-g="rifle">AR</button><button data-g="smg">SMG</button><button data-g="sniper">SNIPER</button><button data-g="shotgun">SHOTGUN</button></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script><script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script><script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/utils/SkeletonUtils.js"></script><script src="/socket.io/socket.io.js"></script><script src="map.js"></script>
 <script>
 const $=i=>document.getElementById(i),sock=io(),T=THREE;
@@ -123,7 +124,7 @@ let vsBot=false;
 $('botbtn').onclick=()=>{audio();vsBot=true;remember();sock.emit('create',opts(),r=>{joined(r);if(r.code)for(let k=1;k<+$('mode').value;k++)startBot(r.code)})};
 function startBot(code){const bs=io({forceNew:true});let b={x:18,z:0},n=0,info,way,seen=0,cm=0,over=false;
   bs.on('spawn',p=>{b={x:p.x,z:p.z};n=p.n;cm=p.map;way=null;over=false});bs.on('info',i=>info=i);bs.on('over',()=>over=true);
-  bs.on('connect',()=>bs.emit('join',code,()=>{}));
+  bs.on('connect',()=>{bs.emit('profile',{name:'Bot',skin:Math.floor(Math.random()*4)});bs.emit('join',code,()=>{})});
   setInterval(()=>{if(!info||!info.ready||over||editing)return;const bot=info.players.find(p=>p.id===bs.id),you=info.players.find(p=>p.id===sock.id);if(!bot||!you||!bot.hp)return;
     const [spread,rate,wait]=[[.2,.18,10],[.12,.35,5],[.06,.55,3]][$('level').value],map=MAP.get(cm),me=cam.position;
     const dx=me.x-b.x,dz=me.z-b.z,dist=Math.hypot(dx,dz)||1,eyeY=Math.max(.45,me.y-.2),ly=eyeY-1.6,len=Math.hypot(dist,ly);
@@ -240,19 +241,42 @@ try{const o=JSON.parse(sessionStorage.getItem('opts'));if(o){$('mapsel').value=o
 document.querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>pick(b.dataset.g));
 function pick(g){gun=g;sock.emit('gun',g);zoom(false);for(const k in models)models[k].visible=k===g;document.querySelectorAll('[data-g]').forEach(b=>b.classList.toggle('on',b.dataset.g===g))}
 addEventListener('keydown',e=>{const g={Digit1:'rifle',Digit2:'smg',Digit3:'sniper',Digit4:'shotgun'}[e.code];if(g)pick(g)});
-addEventListener('click',e=>{if(e.target.closest?.('#create,#join,#botbtn,#again'))document.documentElement.requestFullscreen?.({navigationUI:'hide'}).then(()=>screen.orientation.lock('landscape')).catch(()=>{})},true);
+addEventListener('click',e=>{if(e.target.closest?.('#quick,#create,#join,#botbtn,#again'))document.documentElement.requestFullscreen?.({navigationUI:'hide'}).then(()=>screen.orientation.lock('landscape')).catch(()=>{})},true);
 $('again').onclick=()=>sock.emit('rematch');
 sock.on('spawn',s=>{ended=false;$('banner').hidden=true;st=0;jy=vy=0;eye=1.6;slideEnd=0;build(s.map);cam.position.set(s.x,1.6,s.z);yaw=s.yaw;pitch=0;n=s.n;alive=true;foe.rotation.z=0});
 sock.on('fix',p=>{cam.position.x=p.x;cam.position.z=p.z});
 sock.on('foe',p=>{if(foes[p.id])foes[p.id].t=p});
 const COLORS=[0xc0392b,0x2874a6,0x2e9e4f];
-function addFoe(p){const g=foe.clone(),m=std(COLORS[p.side]);g.traverse(o=>{if(o.material===shirt)o.material=m});g.visible=true;g.position.set(0,-9,0);g.rotation.order='YXZ';scene.add(g);return foes[p.id]={g,side:p.side,t:{x:0,z:0,y:-9,yaw:0},hp:p.hp,seen:0}}
+const SKINS=[{n:'Ranger',c:0x8a3b2b,cost:0},{n:'Frost',c:0xd9e2ea,cost:100},{n:'Shadow',c:0x1d1d24,cost:250},{n:'Gold',c:0xd4a017,cost:500}];
+const SAY=['Aa jao!','Good game','Nice shot','Ruko zara'];
+let P={name:'',xp:0,coins:0,own:[0],skin:0,day:'',streak:0};
+try{Object.assign(P,JSON.parse(localStorage.getItem('dd_me')))}catch{}
+const level=()=>1+Math.floor(P.xp/200);
+function store(){try{localStorage.setItem('dd_me',JSON.stringify(P))}catch{}}
+function sendMe(){sock.emit('profile',{name:P.name,skin:P.skin})}
+function show(note=''){$('prof').textContent=`Level ${level()} | XP ${P.xp%200}/200 | Coins ${P.coins} ${note}`;
+  $('skin').replaceChildren(...SKINS.map((k,i)=>new Option(P.own.includes(i)?k.n:`${k.n} (${k.cost} coins)`,i)));$('skin').value=P.skin}
+$('name').value=P.name;$('name').oninput=()=>{P.name=$('name').value;store();sendMe()};
+$('skin').onchange=()=>{const i=+$('skin').value;let note='';if(!P.own.includes(i)){if(P.coins>=SKINS[i].cost){P.coins-=SKINS[i].cost;P.own.push(i)}else note='| Coins kam hain'}
+  if(P.own.includes(i))P.skin=i;store();sendMe();show(note)};
+{const today=new Date().toDateString();let note='';if(P.day!==today){P.streak=P.day===new Date(Date.now()-864e5).toDateString()?Math.min(7,P.streak+1):1;const gift=40+P.streak*10;P.coins+=gift;P.day=today;note=`| Daily reward +${gift}`;store()}show(note)}
+sendMe();
+function lobby(r){joined(r);if(!r.error)$('cancel').hidden=false}
+$('quick').onclick=()=>{audio();remember();sock.emit('quick',opts(),r=>{lobby(r);if(!r.error)$('msg').textContent='Searching for an opponent...'})};
+$('cancel').onclick=()=>location.href='/';
+sock.on('info',i=>{if(i.ready)$('cancel').hidden=true});
+$('says').replaceChildren(...SAY.map((t,i)=>{const b=document.createElement('button');b.textContent=t;b.onclick=()=>{sock.emit('chat',i);$('says').hidden=true};return b}));
+$('chat').onclick=()=>$('says').hidden=!$('says').hidden;
+sock.on('chat',c=>{feed(c.name+': '+SAY[c.i]);tone(900,1100,.08,.1,'sine')});
+sock.on('kill',k=>{if(k.by===sock.id){P.xp+=20;P.coins+=5;store()}});
+sock.on('over',w=>{const win=w===sock.id,before=level();P.xp+=win?100:25;P.coins+=win?30:5;store();show();$('msg').textContent+=` | +${win?100:25} XP${level()>before?' | LEVEL UP! '+level():''}`});
+function addFoe(p){const g=foe.clone(),m=std(SKINS[p.skin||0].c);g.traverse(o=>{if(o.material===shirt)o.material=m});g.visible=true;g.position.set(0,-9,0);g.rotation.order='YXZ';scene.add(g);return foes[p.id]={g,side:p.side,t:{x:0,z:0,y:-9,yaw:0},hp:p.hp,seen:0}}
 sock.on('info',i=>{const you=i.players.find(p=>p.id===sock.id);if(!you)return;
   if(me&&you.hp<me.hp){$('hurt').style.opacity=1;setTimeout(()=>$('hurt').style.opacity=0,200)}me=you;alive=you.hp>0;playing=i.ready;
   const others=i.players.filter(p=>p.id!==sock.id);for(const id in foes)if(!others.some(p=>p.id===id)){scene.remove(foes[id].g);delete foes[id]}
   for(const p of others){const f=foes[p.id]||addFoe(p);f.hp=p.hp;f.g.rotation.z=p.hp?0:1.5}
   if(ended){}else if(i.ready){$('menu').style.display='none';$('end').hidden=true}else{$('menu').style.display='flex';if($('setup').hidden)$('msg').textContent=$('msg').textContent.replace(/^Room (\w+)\..*?(Share|$)/,`Room $1. Players ${i.count}/${i.max}. $2`)}
-  $('hud').textContent=`You ${you.kills}${others.map((p,n)=>` | ${vsBot?'Bot':'P'}${n+1} ${p.kills}`).join('')} (to ${i.goal})${you.hp?'':' | Respawning...'}`;pro(you,others)});
+  $('hud').textContent=`You ${you.kills}${others.map((p,n)=>` | ${p.name} ${p.kills}`).join('')} (to ${i.goal})${you.hp?'':' | Respawning...'}`;pro(you,others)});
 sock.on('kill',k=>{if(k.by===sock.id){feed('ELIMINATED ('+k.gun.toUpperCase()+')');tone(600,1200,.25,.2,'square')}else if(k.who===sock.id){feed('YOU WERE ELIMINATED');zoom(false)}});
 sock.on('over',w=>{playing=firing=false;zoom(false);document.exitPointerLock?.();$('menu').style.display='flex';$('setup').hidden=true;$('end').hidden=false;
   $('msg').textContent=w===sock.id?'VICTORY! You won the match.':'DEFEAT. '+(vsBot?'A bot':'Another player')+' won the match.'});
