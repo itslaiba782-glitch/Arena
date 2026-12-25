@@ -48,6 +48,8 @@ h1{font:900 42px Impact,sans-serif;letter-spacing:3px;color:#ffc53d;text-shadow:
 .br{right:10px;bottom:10px;display:flex;gap:4px}.pop{right:150px;top:44px;width:230px;max-height:75vh;overflow:auto;background:#10161ff2;border-top:3px solid #ffc53d;padding:10px}.pop[hidden]{display:none}
 .bottom{bottom:52px;left:50%;transform:translateX(-50%);width:max-content;max-width:90vw;text-align:center;word-break:break-all;text-shadow:0 1px 3px #000}
 .lobby:not(.editing) :is(.ctl,#guns,#stat,#aim,#map,#hud,#chat,#gear,#fps,#says){display:none}
+#ping{right:100px;top:6px;font-size:11px;pointer-events:none;text-shadow:0 1px 3px #000}#net{left:50%;top:30%;transform:translateX(-50%);z-index:12;background:#000c;padding:10px 16px;border-radius:6px;color:#ffc53d}
+#turn{display:none;inset:0;z-index:25;background:#0b0f16;flex-direction:column;align-items:center;justify-content:center;text-align:center;font-size:24px}@media (orientation:portrait) and (pointer:coarse){#turn{display:flex}}
 </style>
 <div id="vig" class="f"></div><div id="hurt" class="f"></div><div id="hud" class="f"></div><div id="aim" class="f">+</div>
 <button id="fire" class="f">FIRE</button><button id="rel" class="f">RELOAD</button>
@@ -73,6 +75,7 @@ h1{font:900 42px Impact,sans-serif;letter-spacing:3px;color:#ffc53d;text-shadow:
 <div class="pane bottom"><div id="banner" hidden></div><p id="msg"></p><button id="invite" hidden>INVITE FRIEND</button><button id="cancel" hidden>CANCEL</button>
 <div class="row" id="end" hidden><button id="again">PLAY AGAIN</button><button id="newroom">NEW ROOM</button><button id="home">LOBBY</button></div></div></div>
 <div id="load" class="f">DUNE DUEL<i></i></div><div id="stat" class="f"><span id="hpt"></span><span id="ammo"></span><div id="hpbar"><b></b></div></div><div id="dir" class="f">▲</div><div id="hit" class="f">+</div><div id="dmg" class="f"></div><div id="fps" class="f"></div>
+<div id="ping" class="f"></div><div id="net" class="f" hidden>Reconnecting...</div><div id="turn" class="f">📱↻<br>Phone lita karo<br><small>Full screen ke liye tap karo</small></div>
 <button id="chat" class="f">CHAT</button><div id="says" class="f" hidden></div><div id="guns" class="f"><button data-g="rifle">AR</button><button data-g="smg">SMG</button><button data-g="sniper">SNIPER</button><button data-g="shotgun">SHOTGUN</button></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script><script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script><script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/utils/SkeletonUtils.js"></script><script src="/socket.io/socket.io.js"></script><script src="map.js"></script>
 <script>
@@ -144,7 +147,7 @@ let vsBot=false;
 $('botbtn').onclick=()=>{audio();vsBot=true;remember();sock.emit('create',opts(),r=>{joined(r);if(r.code)for(let k=1;k<+$('mode').value;k++)startBot(r.code)})};
 function startBot(code,passive){const bs=io({forceNew:true});let b={x:18,z:0},n=0,info,way,seen=0,cm=0,over=false;
   bs.on('spawn',p=>{b={x:p.x,z:p.z};n=p.n;cm=p.map;way=null;over=false});bs.on('info',i=>info=i);bs.on('over',()=>over=true);
-  bs.on('connect',()=>{bs.emit('profile',{name:'Bot',skin:Math.floor(Math.random()*4)});bs.emit('join',code,()=>{})});
+  let seatB;bs.on('seat',v=>seatB=v);bs.on('connect',()=>{if(seatB)return bs.emit('resume',seatB,()=>{});bs.emit('profile',{name:'Bot',skin:Math.floor(Math.random()*4)});bs.emit('join',code,()=>{})});
   setInterval(()=>{if(!info||!info.ready||over||editing)return;const bot=info.players.find(p=>p.id===bs.id),you=info.players.find(p=>p.id===sock.id);if(!bot||!you||!bot.hp)return;
     const [spread,rate,wait]=[[.2,.18,10],[.12,.35,5],[.06,.55,3]][$('level').value],map=MAP.get(cm),me=cam.position;
     const dx=me.x-b.x,dz=me.z-b.z,dist=Math.hypot(dx,dz)||1,eyeY=Math.max(.45,me.y-.2),ly=eyeY-1.6,len=Math.hypot(dist,ly);
@@ -304,7 +307,7 @@ sock.on('shot',s=>{const from=s.by===sock.id?view.getWorldPosition(new T.Vector3
   const l=new T.Line(new T.BufferGeometry().setFromPoints([from,new T.Vector3(...s.to)]),new T.LineBasicMaterial({color:0xffe08a}));scene.add(l);
   setTimeout(()=>{scene.remove(l);l.geometry.dispose();l.material.dispose()},70);
   bang(s.by===sock.id?.5:.2);spark(s.to,s.hit);if(s.by===sock.id){kick=1;pitch=Math.min(1.1,pitch+.006);flash.visible=true;glow.intensity=2.5;setTimeout(()=>{flash.visible=false;glow.intensity=0},45);if(s.hit)tone(1200,900,.07,.2,'square');if(s.hit){$('aim').style.color='red';setTimeout(()=>$('aim').style.color='',120)}}});
-sock.on('disconnect',()=>{playing=false;$('menu').style.display='flex';$('msg').textContent='Connection lost. Reload the page and create a new room.'});
+
 let scoped=false,seenAt=0,streak=0,old=null,feedT;
 function zoom(on){scoped=on;cam.fov=on?(gun==='sniper'?18:40):75;cam.updateProjectionMatrix()}
 $('scope').onclick=()=>zoom(!scoped);addEventListener('keydown',e=>{if(e.code==='KeyQ')zoom(!scoped)});
@@ -380,6 +383,16 @@ function lob3d(dt){const inLobby=!playing;document.body.classList.toggle('lobby'
     if(soldier){const m=T.SkeletonUtils.clone(soldier);hero.add(m);const c=clips.find(c=>/idle/i.test(c.name));if(c){mix=new T.AnimationMixer(m);mix.clipAction(c).play()}}
     else{const m=foe.clone(),skin=std(SKINS[P.skin].c);m.traverse(o=>{if(o.material===shirt)o.material=skin});m.visible=true;m.position.set(0,0,0);m.rotation.y=Math.PI;hero.add(m)}hall.add(hero)}
   mix?.update(dt);hero.rotation.y=.35+Math.sin(performance.now()*.0005)*.25;eye2.aspect=innerWidth/innerHeight;eye2.updateProjectionMatrix();ren.render(hall,eye2)}
+let seat=null,was=false;
+sock.on('seat',v=>seat=v);
+sock.on('disconnect',()=>{was=true;firing=false;$('net').hidden=false;$('ping').textContent=''});
+sock.on('connect',()=>{$('net').hidden=true;if(!was)return;was=false;sendMe();
+  const lost=()=>{seat=null;playing=false;$('menu').style.display='flex';$('setup').hidden=false;$('end').hidden=true;$('cancel').hidden=$('invite').hidden=true;$('msg').textContent='Match khatam ho gaya (connection toot gaya tha).'};
+  seat?sock.emit('resume',seat,ok=>{if(!ok)lost()}):lost()});
+setInterval(()=>{if(!sock.connected)return;const t=performance.now();sock.emit('ping2',()=>{const ms=Math.round(performance.now()-t),e=$('ping');e.textContent=ms+' ms';e.style.color=ms<100?'#7dff8a':ms<200?'#ffc53d':'#ff5b50'})},2000);
+function land(){if(!matchMedia('(pointer:coarse)').matches||document.fullscreenElement)return;
+  document.documentElement.requestFullscreen?.({navigationUI:'hide'}).then(()=>screen.orientation.lock('landscape')).catch(()=>{})}
+screen.orientation?.lock?.('landscape').catch(()=>{});addEventListener('pointerup',land);
 ren.setAnimationLoop(t=>{const dt=Math.min(.05,(t-last)/1000);last=t;
   if(playing&&alive){let mx=!!keys.KeyD-!!keys.KeyA+stick.x,mz=!!keys.KeyS-!!keys.KeyW+stick.y;if(t<slideEnd){mx=slide[0];mz=slide[1]}
     const v=(t<slideEnd?10:[5.5,2.8,1.2][st])*dt/Math.max(1,Math.hypot(mx,mz)),s=Math.sin(yaw),c=Math.cos(yaw),p=cam.position;
