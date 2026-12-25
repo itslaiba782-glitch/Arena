@@ -9,14 +9,21 @@ function spawn(r,p){const others=r.players.filter(x=>x!==p&&Number.isFinite(x.x)
   const near=s=>Math.min(99,...others.map(o=>Math.hypot(s[0]-o.x,s[1]-o.z)));const s=[...MAP.spawns[p.side]].sort((a,b)=>near(b)-near(a))[0];
   Object.assign(p,{x:s[0],z:s[1],hp:100,st:0,y:0,mags:full(),dead:false,reloading:false,n:(p.n||0)+1,budget:2,at:Date.now()});
   io.to(p.id).emit('spawn',{x:p.x,z:p.z,n:p.n,map:r.map,yaw:Math.atan2(p.x,p.z)})}
-const info=r=>io.to(r.code).emit('info',{ready:r.started,max:r.max,goal:r.goal,count:r.players.length,players:r.players.map(p=>({id:p.id,side:p.side,hp:p.hp,gun:p.gun,ammo:p.mags?p.mags[p.gun]:0,kills:p.kills,reloading:p.reloading}))});
+const info=r=>io.to(r.code).emit('info',{ready:r.started,max:r.max,goal:r.goal,count:r.players.length,players:r.players.map(p=>({id:p.id,side:p.side,name:p.name,skin:p.skin,hp:p.hp,gun:p.gun,ammo:p.mags?p.mags[p.gun]:0,kills:p.kills,reloading:p.reloading}))});
 function reset(r){r.over=false;r.started=r.players.length>=r.max||(r.started&&r.players.length>1);r.players.forEach(p=>{p.kills=0;spawn(r,p)});info(r)}
 io.on('connection',s=>{
   let r,me;
-  function enter(room,cb){r=room;const side=[0,1,2].find(i=>!r.players.some(p=>p.side===i));me={id:s.id,side,kills:0,gun:'rifle'};r.players.push(me);s.join(r.code);cb({code:r.code});
+  function enter(room,cb){r=room;const side=[0,1,2].find(i=>!r.players.some(p=>p.side===i));me={id:s.id,side,name:s.data.name||'Player '+(side+1),skin:s.data.skin||0,kills:0,gun:'rifle'};r.players.push(me);s.join(r.code);cb({code:r.code});
     if(r.players.length===r.max)reset(r);else{spawn(r,me);info(r)}}
   s.on('create',(o,cb)=>{if(r||!o||typeof cb!=='function')return;let code;do code=Math.random().toString(36).slice(2,6).toUpperCase();while(rooms.has(code));
     const room={code,players:[],map:[0,1,2,3].includes(+o.map)?+o.map:0,max:+o.max===3?3:2,goal:+o.goal===10?10:5,started:false};rooms.set(code,room);enter(room,cb)});
+  s.on('profile',p=>{if(!p)return;s.data.name=String(p.name||'').replace(/[^\w ]/g,'').trim().slice(0,12);s.data.skin=[0,1,2,3].includes(+p.skin)?+p.skin:0});
+  s.on('quick',(o,cb)=>{if(r||!o||typeof cb!=='function')return;const max=+o.max===3?3:2;
+    let room=[...rooms.values()].find(x=>x.public&&x.max===max&&!x.started&&x.players.length<max);
+    if(!room){let code;do code=Math.random().toString(36).slice(2,6).toUpperCase();while(rooms.has(code));
+      room={code,players:[],map:[0,1,2,3].includes(+o.map)?+o.map:0,max,goal:5,started:false,public:true};rooms.set(code,room)}
+    enter(room,cb)});
+  let said=0;s.on('chat',i=>{if(r&&[0,1,2,3].includes(i)&&Date.now()-said>1500){said=Date.now();io.to(r.code).emit('chat',{name:me.name,i})}});
   s.on('join',(code,cb)=>{if(r||typeof cb!=='function')return;const room=rooms.get(String(code).toUpperCase());
     if(!room||room.players.length>=room.max)return cb({error:'Room not found or full.'});enter(room,cb)});
   s.on('gun',g=>{if(!r||!Object.hasOwn(GUNS,g)||g===me.gun)return;me.gun=g;me.reloading=false;me.load=(me.load||0)+1;info(r)});
