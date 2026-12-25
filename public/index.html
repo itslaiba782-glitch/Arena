@@ -188,7 +188,7 @@ function fit(obj,size,byHeight){const v=new T.Box3().setFromObject(obj).getSize(
 function center(obj){const c=new T.Box3().setFromObject(obj).getCenter(new T.Vector3());obj.position.sub(c)}
 loader?.load('models/soldier.glb',g=>{soldier=g.scene;clips=g.animations;soldier.traverse(o=>{if(/pistol|shotgun|sniper|smg|rocket|grenade|knife|shovel|revolver/i.test(o.name))o.visible=false});fit(soldier,1.95,true)},undefined,()=>{});
 for(const [k,len] of[['rifle',.75],['smg',.55],['sniper',1],['shotgun',.8]])loader?.load(`models/${k}.glb`,g=>{const m=g.scene;fit(m,len);const v=new T.Box3().setFromObject(m).getSize(new T.Vector3());
-  const hold=new T.Group(),turn=new T.Group();center(m);turn.add(m);if(v.x>v.z)turn.rotation.y=Math.PI/2;hold.add(turn);hold.position.z=-.12;models[k].clear();models[k].add(hold)},undefined,()=>{});
+  const hold=new T.Group(),turn=new T.Group();center(m);turn.add(m);turn.rotation.y=(v.x>v.z?Math.PI/2:0)+Math.PI;hold.add(turn);hold.position.z=-.12;models[k].clear();models[k].add(hold)},undefined,()=>{});
 function play(f,re){const c=clips.find(c=>re.test(c.name));if(!c||f.clip===c)return;const a=f.mixer.clipAction(c);a.reset();if(/death/i.test(c.name)){a.setLoop(T.LoopOnce);a.clampWhenFinished=true}f.act?.fadeOut(.15);a.fadeIn(.15).play();f.act=a;f.clip=c}
 function animate(f,run,dt){if(!soldier)return;if(!f.mixer){f.g.children.forEach(o=>o.visible=false);const m=T.SkeletonUtils.clone(soldier);m.rotation.y=Math.PI;f.g.add(m);
     const ring=new T.Mesh(new T.RingGeometry(.4,.52,20),new T.MeshBasicMaterial({color:COLORS[f.side],side:2}));ring.rotation.x=-Math.PI/2;ring.position.y=.03;f.g.add(ring);f.mixer=new T.AnimationMixer(m)}
