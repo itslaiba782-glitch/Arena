@@ -38,7 +38,7 @@ io.on('connection',s=>{
     let end=MAP.get(r.map).wall(o,d),f=null;
     for(const p of r.players){if(p===me||p.dead)continue;const t=MAP.ray(o,d,[p.x-.45,p.y,p.z-.45],[p.x+.45,p.y+[2,1.4,.7][p.st],p.z+.45]);if(t<end){end=t;f=p}}
     io.to(r.code).emit('shot',{by:s.id,from:o,to:o.map((v,i)=>v+d[i]*end),hit:!!f});
-    if(f){let dmg=o[1]+d[1]*end>f.y+[2,1.4,.7][f.st]-.5?g.head:g.dmg;if(me.gun==='shotgun'&&end>9)dmg=Math.round(dmg/4);f.hp-=dmg;
+    if(f){let dmg=o[1]+d[1]*end>f.y+[2,1.4,.7][f.st]-.5?g.head:g.dmg;if(me.gun==='shotgun'&&end>9)dmg=Math.round(dmg/4);f.hp-=dmg;io.to(f.id).emit('hurt',{x:me.x,z:me.z});if(o[1]+d[1]*end>f.y+[2,1.4,.7][f.st]-.5)s.emit('head');
       if(f.hp<=0){f.hp=0;f.dead=true;me.kills++;io.to(r.code).emit('kill',{by:s.id,who:f.id,gun:me.gun});const room=r;
         if(me.kills>=r.goal){r.over=true;io.to(r.code).emit('over',s.id)}
         else setTimeout(()=>{if(room.players.includes(f)&&!room.over){spawn(room,f);info(room)}},2000)}}
